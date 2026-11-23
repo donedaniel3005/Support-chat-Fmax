@@ -19,6 +19,7 @@
     ['Images and saved replies', 'Send a sample PNG/JPEG. Confirm it appears on both sides. In the inbox, type / and insert a saved reply, then review and send it.'],
     ['Ticket workflow', 'Move a ticket to Pending, then Closed. Send a new customer message and confirm it reopens. Search by sample customer name or message text.'],
     ['Team and themes', 'Add a test teammate in Settings. Try Light, Dark and System appearance. Change widget branding, save, then refresh this site to check the result.'],
+    ['Team ownership and private notes', 'Assign the conversation to a test teammate and add an internal note. Confirm it appears for staff and never in this customer chat. Remove the teammate and confirm the assignment becomes unassigned.'],
     ['Optional integrations', 'Review AI setup without adding a key unless you want provider usage. Add a public HTTPS webhook receiver and inspect event signatures and delivery status. Mail and payment tests require their providers.']
   ];
   var storageKey = 'support-pilot-checklist-v1', progress = [];

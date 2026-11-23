@@ -2680,3 +2680,18 @@ a {
 .slash-replies { display: grid; gap: 5px; max-height: 180px; overflow: auto; padding: 10px; border: 1px solid currentColor; border-radius: 10px; }
 .slash-replies button { text-align: left; padding: 8px; border: 0; border-radius: 6px; color: inherit; background: transparent; cursor: pointer; }
 .slash-replies button:hover, .slash-replies button:focus-visible { background: #8ba88b33; }
+
+.team-workflow { padding: 12px 20px; border-bottom: 1px solid var(--line); font-size: 12px; flex-shrink: 0; }
+.team-workflow > label { display: flex; gap: 12px; align-items: center; }
+.team-workflow select, .team-workflow textarea { color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 7px; padding: 8px; max-width: 100%; }
+.team-workflow select option { background: var(--surface); }
+.team-workflow summary { cursor: pointer; margin-top: 10px; font-weight: 600; }
+.team-workflow summary span { margin-left: 12px; font-size: 10px; font-weight: 400; }
+.team-workflow details > p { line-height: 1.6; font-size: 11px; }
+.team-note-list { max-height: 160px; overflow-y: auto; }
+.team-note-list article { background: #b5a05918; padding: 10px; border-radius: 8px; margin-bottom: 8px; }
+.team-note-list p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
+.team-workflow form { display: flex; gap: 8px; align-items: end; }
+.team-workflow form label { display: grid; gap: 6px; flex: 1; }
+.team-workflow button { padding: 10px; border: 1px solid var(--line); background: transparent; color: inherit; border-radius: 8px; cursor: pointer; }
+@media(max-width:600px) { .team-workflow form { flex-wrap: wrap; } .team-workflow select { min-width: 0; } }

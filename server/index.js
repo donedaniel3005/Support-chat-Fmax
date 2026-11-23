@@ -1175,6 +1175,7 @@ app.patch("/api/conversations/:id/status", requireAdmin, (req, res) => {
   res.json(full);
 });
 
+require("./team-workflow").registerTeamWorkflow({ app, db, requireAdmin, emitProject });
 const teamWebhooks = require("./team-webhooks").createTeamWebhooks({ app, db, requireAdmin, requireWorkspaceAdmin });
 const teamAi = require("./team-ai").createTeamAi({ app, db, requireAdmin, requireWorkspaceAdmin });
 

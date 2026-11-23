@@ -6,6 +6,7 @@ import { AppearanceProvider, AppearanceControl } from "./Appearance";
 import { readableText } from "./appearance-model.mjs";
 import MarketingPage from "./MarketingPage";
 import { OwnerConsole, WorkspaceBilling } from "./Billing";
+import TeamWorkflow from "./TeamWorkflow";
 import Integrations from "./Integrations";
 import PasswordRecovery from "./PasswordRecovery";
 import { useInboxReliability } from "./useInboxReliability";
@@ -1120,6 +1121,7 @@ function AdminInbox() {
               </div>
             </header>
 
+            <TeamWorkflow key={selected.id} api={api} token={token} socket={socket} conversationId={selected.id} />
             <div className="messages admin-messages">
               {isLoading && <p className="loading-line">Loading ticket...</p>}
               {selected.messages.map(message => (
