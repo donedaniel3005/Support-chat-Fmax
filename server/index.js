@@ -11,6 +11,7 @@ const { v4: uuid } = require("uuid");
 const Database = require("better-sqlite3");
 const nodemailer = require("nodemailer");
 
+const IS_PREVIEW = process.env.DEPLOYMENT_MODE === "preview";
 const PORT = process.env.PORT || 4000;
 const CLIENT_URL = process.env.APP_URL || process.env.CLIENT_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:5173";
 const CLIENT_URLS = (process.env.CLIENT_URLS || CLIENT_URL)
@@ -18,13 +19,13 @@ const CLIENT_URLS = (process.env.CLIENT_URLS || CLIENT_URL)
   .map(url => url.trim())
   .filter(Boolean);
 const DATABASE_PATH = process.env.DATABASE_PATH || "./support.sqlite";
-const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || "";
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@example.com";
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin12345";
+const DISCORD_WEBHOOK_URL = IS_PREVIEW ? "" : process.env.DISCORD_WEBHOOK_URL || "";
+const ADMIN_EMAIL = IS_PREVIEW ? "preview-operator@example.invalid" : process.env.ADMIN_EMAIL || "admin@example.com";
+const ADMIN_PASSWORD = IS_PREVIEW ? crypto.randomBytes(32).toString("hex") : process.env.ADMIN_PASSWORD || "admin12345";
 if (process.env.NODE_ENV === "production" && (ADMIN_PASSWORD.length < 14 || ["admin12345", "change-this-before-deploying"].includes(ADMIN_PASSWORD) || ADMIN_EMAIL === "admin@example.com")) {
   throw new Error("Production requires a real ADMIN_EMAIL and a unique ADMIN_PASSWORD of at least 14 characters.");
 }
-const OWNER_EMAIL = (process.env.OWNER_EMAIL || ADMIN_EMAIL || "danielkariuki3005@gmail.com").toLowerCase();
+const OWNER_EMAIL = (IS_PREVIEW ? ADMIN_EMAIL : process.env.OWNER_EMAIL || ADMIN_EMAIL).toLowerCase();
 const PRODUCT_NAME = "24/7Support";
 
 const PLAN_LIMITS = {
@@ -53,6 +54,12 @@ const CLIENT_DIST = path.join(__dirname, "..", "client", "dist");
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: "12mb", verify: (req, res, buffer) => { if (req.originalUrl === "/api/webhooks/whop") req.rawBody = buffer; } }));
 app.use((req, res, next) => { res.set("Referrer-Policy", "no-referrer"); res.set("X-Content-Type-Options", "nosniff"); if (req.path.startsWith("/api/")) res.set("Cache-Control", "no-store"); next(); });
+
+app.get("/api/runtime", (req, res) => res.json({ mode: IS_PREVIEW ? "preview" : "standard", temporaryData: IS_PREVIEW || process.env.STORAGE_DURABILITY === "ephemeral" }));
+app.use("/api", (req, res, next) => {
+  if (IS_PREVIEW && req.method !== "GET" && (/^\/(?:billing|owner)(?:\/|$)/.test(req.path) || /^\/projects\/current\/(?:ai|webhooks)(?:\/|$)/.test(req.path) || /\/ai-draft$/.test(req.path))) return res.status(403).json({ error: "External integrations and paid plans are disabled in this free preview. Use sample data only." });
+  next();
+});
 
 const io = new Server(server, {
   cors: {
@@ -641,7 +648,7 @@ app.use("/api/auth/login", limitAuth);
 app.use("/api/auth/forgot-password", limitAuth);
 app.use("/api/auth/reset-password", limitAuth);
 
-const mailer = process.env.SMTP_HOST ? nodemailer.createTransport({
+const mailer = !IS_PREVIEW && process.env.SMTP_HOST ? nodemailer.createTransport({
   host: process.env.SMTP_HOST,
   port: Number(process.env.SMTP_PORT || 587),
   secure: Number(process.env.SMTP_PORT || 587) === 465,
@@ -947,10 +954,15 @@ app.delete("/api/staff/:id", requireAdmin, (req, res) => {
   }
 
   const revoked = db.prepare("SELECT token FROM auth_sessions WHERE user_id = ? AND user_id IN (SELECT id FROM staff_users WHERE project_id = ?)").all(req.params.id, req.admin.project_id).map(row => row.token);
+  const removed = db.transaction(() => {
+    if (!db.prepare("SELECT id FROM staff_users WHERE id = ? AND project_id = ?").get(req.params.id, req.admin.project_id)) return false;
+    db.prepare("DELETE FROM auth_sessions WHERE user_id = ?").run(req.params.id);
+    db.prepare("DELETE FROM staff_users WHERE id = ? AND project_id = ?").run(req.params.id, req.admin.project_id);
+    return true;
+  })();
+  if (!removed) return res.status(404).json({ error: "Staff user not found." });
   disconnectSessions(revoked);
-  const result = db.prepare("DELETE FROM staff_users WHERE id = ? AND project_id = ?").run(req.params.id, req.admin.project_id);
-  if (result.changes === 0) return res.status(404).json({ error: "Staff user not found." });
-  db.prepare("DELETE FROM auth_sessions WHERE user_id = ?").run(req.params.id);
+  emitProject(req.admin.project_id, "team:updated", {});
   res.json({ ok: true });
 });
 
@@ -1091,17 +1103,22 @@ app.post("/api/conversations/:id/read", requireAdmin, (req, res) => {
 
 app.get("/api/conversations", requireAdmin, (req, res) => {
   const status = String(req.query.status || "");
+  const assignment = String(req.query.assignment || "");
+  if (!["", "mine", "unassigned"].includes(assignment)) return res.status(400).json({ error: "Choose a valid assignment filter." });
   const search = String(req.query.q || "").trim().slice(0, 200).toLowerCase();
   const rows = db.prepare(`
     SELECT c.*, cu.name, cu.email, cu.wallet, cu.x_username,
       (SELECT count(*) FROM messages unread WHERE unread.conversation_id = c.id AND unread.sender_type = 'user' AND unread.rowid > coalesce((SELECT last_message_rowid FROM conversation_reads WHERE user_id = ? AND conversation_id = c.id),0)) AS unread_count,
       (SELECT CASE WHEN body != '' THEN body ELSE '[Image attachment]' END FROM messages WHERE conversation_id = c.id ORDER BY created_at DESC, rowid DESC LIMIT 1) as last_message
     FROM conversations c JOIN customers cu ON cu.id = c.customer_id
+    LEFT JOIN conversation_owners co ON co.conversation_id = c.id
+    LEFT JOIN staff_users assignee ON assignee.id = co.user_id AND assignee.project_id = c.project_id
     WHERE c.project_id = ? AND (? = '' OR c.status = ?)
+      AND (? = '' OR (? = 'mine' AND assignee.id = ?) OR (? = 'unassigned' AND assignee.id IS NULL))
       AND (? = '' OR instr(lower(coalesce(cu.name,'') || ' ' || coalesce(cu.email,'') || ' ' || coalesce(cu.x_username,'') || ' ' || coalesce(cu.wallet,'')), ?) > 0
         OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND instr(lower(m.body), ?) > 0))
     ORDER BY c.updated_at DESC, c.rowid DESC
-  `).all(req.admin.user_id, req.admin.project_id, status, status, search, search, search);
+  `).all(req.admin.user_id, req.admin.project_id, status, status, assignment, assignment, req.admin.user_id, assignment, search, search, search);
 
   res.json(rows);
 });
@@ -1176,6 +1193,7 @@ app.patch("/api/conversations/:id/status", requireAdmin, (req, res) => {
 });
 
 require("./team-workflow").registerTeamWorkflow({ app, db, requireAdmin, emitProject });
+require("./workspace-data").registerWorkspaceData({ app, db, requireAdmin, requireWorkspaceAdmin });
 const teamWebhooks = require("./team-webhooks").createTeamWebhooks({ app, db, requireAdmin, requireWorkspaceAdmin });
 const teamAi = require("./team-ai").createTeamAi({ app, db, requireAdmin, requireWorkspaceAdmin });
 
@@ -1193,7 +1211,7 @@ app.post("/api/conversations/:id/ai-draft", requireAdmin, async (req, res) => {
   catch (error) { res.status(error.status || 502).json({ error: error.message }); }
 });
 
-require("./billing").registerBilling({ app, db, requireAdmin, isOwner, now });
+require("./billing").registerBilling({ app, db, requireAdmin, isOwner, now, env: IS_PREVIEW ? { ...process.env, WHOP_API_KEY: "", WHOP_WEBHOOK_SECRET: "" } : process.env });
 
 if (fs.existsSync(CLIENT_DIST)) {
   app.use(express.static(CLIENT_DIST));

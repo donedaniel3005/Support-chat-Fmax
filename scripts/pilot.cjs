@@ -39,7 +39,7 @@ async function start() {
   fs.writeFileSync(path.join(directory, 'LOGIN.txt'), `LOCAL PILOT ONLY\n\nStaff inbox: ${origin}/admin\nEmail: ${access.email}\nPassword: ${access.password}\n\nDo not reuse this password for production.\n`, { mode: 0o600 });
   const databasePath = path.join(directory, 'pilot.sqlite');
   child = spawn(process.execPath, ['server/index.js'], { cwd: workspace, stdio: ['ignore','pipe','pipe'], env: {
-    ...process.env, NODE_ENV: 'development', HOST: '127.0.0.1', PORT: String(backendPort), DATABASE_PATH: databasePath,
+    ...process.env, DEPLOYMENT_MODE: 'local', STORAGE_DURABILITY: 'persistent', NODE_ENV: 'development', HOST: '127.0.0.1', PORT: String(backendPort), DATABASE_PATH: databasePath,
     ADMIN_EMAIL: access.email, ADMIN_PASSWORD: access.password, OWNER_EMAIL: access.email,
     APP_URL: origin, CLIENT_URL: origin, CLIENT_URLS: origin, INTEGRATION_ENCRYPTION_KEY: access.encryptionKey,
     SMTP_HOST: '', SMTP_USER: '', SMTP_PASSWORD: '', MAIL_FROM: '', DISCORD_WEBHOOK_URL: '',

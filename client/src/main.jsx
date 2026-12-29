@@ -6,6 +6,7 @@ import { AppearanceProvider, AppearanceControl } from "./Appearance";
 import { readableText } from "./appearance-model.mjs";
 import MarketingPage from "./MarketingPage";
 import { OwnerConsole, WorkspaceBilling } from "./Billing";
+import WorkspaceData, { DeploymentNotice } from "./WorkspaceData";
 import TeamWorkflow from "./TeamWorkflow";
 import Integrations from "./Integrations";
 import PasswordRecovery from "./PasswordRecovery";
@@ -726,6 +727,7 @@ function AdminInbox() {
   const [reply, setReply] = useState("");
   const [replyAttachments, setReplyAttachments] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
+  const [assignmentFilter, setAssignmentFilter] = useState("");
   const [search, setSearch] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [inboxError, setInboxError] = useState("");
@@ -758,12 +760,19 @@ function AdminInbox() {
     if (!token) return;
     const request = ++inboxRequestRef.current;
     try {
-      const data = await api(`/api/conversations?${new URLSearchParams({ status: statusFilter, q: searchQuery })}`, {}, token);
+      const data = await api(`/api/conversations?${new URLSearchParams({ status: statusFilter, q: searchQuery, assignment: assignmentFilter })}`, {}, token);
       if (request !== inboxRequestRef.current) return;
       setConversations(data);
       setInboxError("");
     } catch (err) { if (request === inboxRequestRef.current) setInboxError(err.error || "Could not load inbox."); }
-  }, [statusFilter, searchQuery, token]);
+  }, [statusFilter, searchQuery, assignmentFilter, token]);
+
+  useEffect(() => {
+    if (!token) return;
+    const refresh = () => { void loadConversations(); };
+    socket.on("team:updated", refresh);
+    return () => socket.off("team:updated", refresh);
+  }, [token, loadConversations]);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearchQuery(search), 250);
@@ -1081,6 +1090,7 @@ function AdminInbox() {
         </div>
 
         <label className="inbox-search">Search inbox<input type="search" placeholder="Name, email, or message…" value={search} onChange={event => setSearch(event.target.value)} /></label>
+        <label className="inbox-search">Assignment<select value={assignmentFilter} onChange={event => setAssignmentFilter(event.target.value)}><option value="">Everyone</option><option value="mine">Assigned to me</option><option value="unassigned">Unassigned</option></select></label>
         {inboxError && <p role="alert" className="form-error">{inboxError}</p>}
         <button className="small-button" type="button" onClick={() => { setWorkspaceView("inbox"); setShowSetup(true); }}>Workspace setup</button>
         <div className="conversation-list">
@@ -1157,8 +1167,9 @@ function AdminInbox() {
       </main>
 
       <aside className="detail-panel">
-        {workspaceView === "settings" && <div className="settings-page-header"><span className="eyebrow">YOUR WORKSPACE</span><h1>Make yourself at home.</h1><p>A few thoughtful details make all the difference.</p><nav aria-label="Settings sections">{[["appearance", "Appearance"], ["workspace", "Workspace"], ["team", "Team"], ["billing", "Billing"], ["replies", "Saved replies"], ["integrations", "Integrations"]].map(([value, label]) => <button type="button" key={value} className={settingsTab === value ? "active" : ""} onClick={() => setSettingsTab(value)}>{label}</button>)}</nav></div>}
+        {workspaceView === "settings" && <div className="settings-page-header"><span className="eyebrow">YOUR WORKSPACE</span><h1>Make yourself at home.</h1><p>A few thoughtful details make all the difference.</p><nav aria-label="Settings sections">{[["appearance", "Appearance"], ["workspace", "Workspace"], ["team", "Team"], ["billing", "Billing"], ["replies", "Saved replies"], ["integrations", "Integrations"], ["data", "Data & status"]].map(([value, label]) => <button type="button" key={value} className={settingsTab === value ? "active" : ""} onClick={() => setSettingsTab(value)}>{label}</button>)}</nav></div>}
         {workspaceView === "settings" && settingsTab === "integrations" && <Integrations api={api} token={token} />}
+        {workspaceView === "settings" && settingsTab === "data" && <WorkspaceData api={api} apiUrl={API_URL} token={token} />}
         <section data-settings="workspace">
           <div className="settings-heading-row">
             <h2>Workspace</h2>
@@ -1286,16 +1297,20 @@ function App() {
   return isAdmin ? <AdminInbox /> : <CustomerWidget />;
 }
 
+function ApplicationFrame({ children }) {
+  return <AppearanceProvider><DeploymentNotice api={api} />{children}</AppearanceProvider>;
+}
+
 async function mountApp() {
   const root = createRoot(document.getElementById("root"));
   if (!window.location.pathname.startsWith("/admin") && !window.location.pathname.startsWith("/owner") && !import.meta.env.VITE_WIDGET_KEY) {
-    root.render(<AppearanceProvider><MarketingPage /></AppearanceProvider>);
+    root.render(<ApplicationFrame><MarketingPage /></ApplicationFrame>);
     try {
       const support = await api("/api/public/widget");
       WIDGET_KEY = support.widgetKey;
       CUSTOMER_TICKET_IDS_KEY = `support-customer-ticket-ids:${WIDGET_KEY}`;
-    } catch { root.render(<AppearanceProvider><MarketingPage /></AppearanceProvider>); return; }
+    } catch { root.render(<ApplicationFrame><MarketingPage /></ApplicationFrame>); return; }
   }
-  root.render(<AppearanceProvider><App /></AppearanceProvider>);
+  root.render(<ApplicationFrame><App /></ApplicationFrame>);
 }
 void mountApp();

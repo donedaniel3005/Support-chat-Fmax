@@ -1,8 +1,10 @@
+# Free preview only. Data can reset; paid checkout and external integrations are disabled.
+# The paid, persistent production blueprint is render.production.yaml (requires explicit budget approval).
 services:
   - type: web
-    name: 24-7support-backend
+    name: 24-7support-preview
     runtime: node
-    plan: starter
+    plan: free
     numInstances: 1
     buildCommand: npm ci && npm ci --prefix client && npm run build
     startCommand: npm start
@@ -13,24 +15,9 @@ services:
         value: production
       - key: NODE_VERSION
         value: '22'
-      - key: APP_URL
-        fromService:
-          type: web
-          name: 24-7support-backend
-          envVarKey: RENDER_EXTERNAL_URL
+      - key: DEPLOYMENT_MODE
+        value: preview
+      - key: STORAGE_DURABILITY
+        value: ephemeral
       - key: DATABASE_PATH
-        value: /var/data/support.sqlite
-      - key: ADMIN_EMAIL
-        sync: false
-      - key: ADMIN_PASSWORD
-        sync: false
-      - key: INTEGRATION_ENCRYPTION_KEY
-        sync: false
-      - key: OWNER_EMAIL
-        sync: false
-      - key: WHOP_ENVIRONMENT
-        value: sandbox
-    disk:
-      name: support-data
-      mountPath: /var/data
-      sizeGB: 1
+        value: /tmp/support-preview.sqlite

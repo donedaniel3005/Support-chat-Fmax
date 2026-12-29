@@ -13,7 +13,7 @@ test('launch readiness: onboarding, inbox, saved replies, isolation, realtime an
   const databasePath = path.join(dir, 'test.sqlite');
   const port = 4197;
   const base = `http://127.0.0.1:${port}`;
-  const child = spawn(process.execPath, ['server/index.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT: String(port), DATABASE_PATH: databasePath, ADMIN_EMAIL: 'owner@test.local', ADMIN_PASSWORD: 'test-password-123', OWNER_EMAIL: 'owner@test.local', DISCORD_WEBHOOK_URL: '', OPENAI_API_KEY: '', SMTP_HOST: '', MAIL_FROM: '', WHOP_API_KEY: '', WHOP_WEBHOOK_SECRET: '' }, stdio: 'pipe' });
+  const child = spawn(process.execPath, ['server/index.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT: String(port), DEPLOYMENT_MODE: 'standard', DATABASE_PATH: databasePath, ADMIN_EMAIL: 'owner@test.local', ADMIN_PASSWORD: 'test-password-123', OWNER_EMAIL: 'owner@test.local', DISCORD_WEBHOOK_URL: '', OPENAI_API_KEY: '', SMTP_HOST: '', MAIL_FROM: '', WHOP_API_KEY: '', WHOP_WEBHOOK_SECRET: '' }, stdio: 'pipe' });
   let output = ''; child.stdout.on('data', data => output += data); child.stderr.on('data', data => output += data);
   t.after(async () => { if (child.exitCode === null) { child.kill(); await new Promise(resolve => child.once('exit', resolve)); } rmSync(dir, { recursive: true, force: true }); });
   for (let i = 0; i < 100; i++) { try { if ((await fetch(base + '/health')).ok) break; } catch {} await new Promise(r => setTimeout(r, 100)); }
@@ -103,17 +103,48 @@ test('launch readiness: onboarding, inbox, saved replies, isolation, realtime an
   await request(threadPath + '/notes', { token: owner.token, method: 'POST', body: privateNote, status: 404 });
   await request(threadPath + '/assignee', { token, method: 'PATCH', body: { userId: owner.user.id }, status: 400 });
   await request(threadPath + '/assignee', { token, method: 'PATCH', body: { userId: teammate.id } });
+  const teammateSession = await request('/api/auth/login', { method: 'POST', body: { email: 'workflow@test.local', password: 'workflow-password-123' } });
+  assert.equal((await request('/api/conversations?assignment=mine', { token: teammateSession.token }))[0].id, ticket.id);
+  assert.equal((await request('/api/conversations?assignment=mine', { token })).length, 0);
+  assert.equal((await request('/api/conversations?assignment=unassigned', { token })).length, 0);
+  assert.equal((await request('/api/conversations?assignment=mine&q=absent', { token: teammateSession.token })).length, 0);
+  assert.equal((await request('/api/conversations?assignment=mine', { token: owner.token })).length, 0);
+  await request('/api/conversations?assignment=invalid', { token, status: 400 });
   await request(threadPath + '/notes', { token, method: 'POST', body: privateNote, status: 201 });
   await request(threadPath + '/notes', { token, method: 'POST', body: privateNote, status: 201 });
   const workflow = await request(threadPath + '/team', { token });
   assert.equal(workflow.assigneeId, teammate.id);
   assert.equal(workflow.notes.length, 1);
   assert.equal(workflow.notes[0].body, privateNote.body);
+  await request('/api/projects/current/export', { key, status: 401 });
+  const archiveResponse = await fetch(base + '/api/projects/current/export', { headers: { Authorization: 'Bearer ' + token } });
+  assert.equal(archiveResponse.status, 200);
+  assert.match(archiveResponse.headers.get('content-disposition'), /attachment/);
+  const archive = await archiveResponse.json();
+  assert.equal(archive.version, 1);
+  assert.equal(archive.workspace.name, 'Acme');
+  assert.equal(archive.conversations.length, 1);
+  assert.equal(archive.privateNotes[0].body, privateNote.body);
+  assert.equal(archive.assignments[0].assignedTo, teammate.email);
+  assert.equal(archive.workspace.secretKey, undefined);
+  assert.equal(archive.workspace.widgetKey, undefined);
+  assert.equal(JSON.stringify(archive).includes('password_hash'), false);
+  assert.equal((await request('/api/projects/current/export', { token: owner.token })).conversations.length, 0);
+  const agentSession = await request('/api/auth/login', { method: 'POST', body: { email: 'workflow@test.local', password: 'workflow-password-123' } });
+  await request('/api/projects/current/export', { token: agentSession.token, status: 403 });
+  await request('/api/projects/current/readiness', { token: agentSession.token, status: 403 });
+
   const publicThread = await request(threadPath, { key });
   assert.equal(JSON.stringify(publicThread).includes(privateNote.body), false);
   assert.equal(publicThread.notes, undefined);
   await request('/api/staff/' + teammate.id, { token, method: 'DELETE' });
+  await request('/api/conversations', { token: teammateSession.token, status: 401 });
   assert.equal((await request(threadPath + '/team', { token })).assigneeId, null);
+  assert.equal((await request('/api/conversations?assignment=unassigned', { token }))[0].id, ticket.id);
+  await request(threadPath + '/assignee', { token, method: 'PATCH', body: { userId: acme.user.id } });
+  assert.equal((await request('/api/conversations?assignment=mine', { token }))[0].id, ticket.id);
+  await request(threadPath + '/assignee', { token, method: 'PATCH', body: { userId: null } });
+  assert.equal((await request('/api/conversations?assignment=unassigned', { token }))[0].id, ticket.id);
   db.prepare("UPDATE projects SET plan = 'free' WHERE id = ?").run(acme.project.id);
 
   db.prepare("UPDATE projects SET billing_status = 'paused' WHERE id = ?").run(acme.project.id);

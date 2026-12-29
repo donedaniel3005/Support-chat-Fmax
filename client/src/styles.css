@@ -2695,3 +2695,13 @@ a {
 .team-workflow form label { display: grid; gap: 6px; flex: 1; }
 .team-workflow button { padding: 10px; border: 1px solid var(--line); background: transparent; color: inherit; border-radius: 8px; cursor: pointer; }
 @media(max-width:600px) { .team-workflow form { flex-wrap: wrap; } .team-workflow select { min-width: 0; } }
+
+.admin-shell.settings-mode[data-settings-tab="data"] section[data-settings="data"] { display: block; }
+.workspace-data > p { max-width: 65ch; font-size: 13px; line-height: 1.8; }
+.workspace-data > h2:not(:first-child) { margin-top: 36px; }
+.readiness-list { display: grid; gap: 0; }
+.readiness-list > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 16px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+.readiness-list dd { margin: 0; font-weight: 600; }
+.runtime-notice { min-height: 64px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 18px; padding: 12px 20px; color: #453716; background: #fff2cd; border-bottom: 1px solid #c7a449; font: 12px/1.6 system-ui,sans-serif; }
+.runtime-notice strong { white-space: nowrap; }
+.runtime-notice + .admin-shell { height: calc(100dvh - 64px); }

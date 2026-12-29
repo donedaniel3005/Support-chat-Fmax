@@ -54,7 +54,7 @@ The backend creates checkout configurations with server-owned order metadata. Re
 
 ## Production operations
 
-`render.yaml` describes a single Node service with a persistent disk at `/var/data`, database `/var/data/support.sqlite`, health check `/health`, and manual deployment. Configure strong unique administrator credentials, owner email, stable integration encryption key, SMTP and Whop values in hosting secrets. `APP_URL` must be the public HTTPS origin; Render can supply it from `RENDER_EXTERNAL_URL`. If serving the client separately, set allowed origins with `CLIENT_URLS` and build with `VITE_API_URL`. Configure `TRUST_PROXY_HOPS` only to match the actual trusted proxy chain.
+`render.production.yaml` describes a paid single Node service with a persistent disk at `/var/data`, database `/var/data/support.sqlite`, health check `/health`, and manual deployment. Configure strong unique administrator credentials, owner email, stable integration encryption key, SMTP and Whop values in hosting secrets. `APP_URL` must be the public HTTPS origin; Render can supply it from `RENDER_EXTERNAL_URL`. If serving the client separately, set allowed origins with `CLIENT_URLS` and build with `VITE_API_URL`. Configure `TRUST_PROXY_HOPS` only to match the actual trusted proxy chain.
 
 Run `npm run backup` for an online SQLite backup; keep backups outside the public web root and verify restores. SQLite WAL mode supports this single-instance deployment; move to a shared database and queue before horizontal scaling. Real mail delivery, payment checkout, webhook recovery, persistent-disk restoration and a public browser test are required launch checks. Avoid relying only on environment presence or mocked tests as proof of production readiness.
 
@@ -77,3 +77,14 @@ The embedded widget supports isolated Shadow DOM styling, customer identity/draf
 ## Conversation ownership and team notes
 
 Staff can assign a conversation to a teammate in the same workspace, or leave it unassigned. Removing a teammate makes their assignments display as unassigned. Private team notes are shown separately from customer replies, with author and time; the inbox shows the latest 100 notes. They use staff-authenticated, workspace-scoped endpoints and are excluded from customer payloads, AI transcripts and outbound webhook events. Note submissions deduplicate retries. Open a conversation and expand Team notes to try this; the pilot checklist includes a privacy check.
+
+Use the inbox Assignment selector to see Everyone, Assigned to me or Unassigned. Assignment filters combine with status and search, refresh when team assignments change, and include conversations whose assigned teammate has been removed under Unassigned.
+
+
+## Free public preview and workspace archives
+
+The default `render.yaml` now uses Render's **free** compute plan, no disk, `DEPLOYMENT_MODE=preview`, and `STORAGE_DURABILITY=ephemeral`. It is a disposable sample-data preview, not durable customer hosting. A banner explains this across the app. Paid checkout and billing mutations, AI draft calls, saved integration credentials and webhook changes are blocked server-side. Password-recovery mail and Discord alerts are disabled. Preview mode uses an inaccessible randomized operator bootstrap credential, so it can start without deploying default operator credentials; visitors can create their own sample workspaces. Workspaces and sessions may disappear when the service restarts. Do not connect live customer sites to this preview. `render.production.yaml` remains available for an explicitly approved paid deployment.
+
+In **Settings > Data & status**, workspace administrators can download a JSON archive with conversations, images, customers, private notes, assignments, saved replies and branding. The export reads from a consistent online SQLite snapshot, streams bounded batches, and removes its temporary snapshot afterward. Exports exclude passwords, auth sessions, widget keys, provider credentials and billing records. Only the requesting workspace is included. This is a records/migration export, not an automatic restore package. Keep it private. Agents cannot access exports or operator configuration status.
+
+The status panel reports configured email, payments and encrypted integration storage. Database persistence is shown as unverified unless the operator explicitly declares `STORAGE_DURABILITY=persistent` or `ephemeral`; preview mode always reports ephemeral. Configuration presence does not prove mail delivery, checkout activation or a successful restore. Public deployment of this latest preview still needs to be verified; a pushed Git branch alone is not a live release.
