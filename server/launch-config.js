@@ -12,11 +12,12 @@ function publicApplicationUrl(env = process.env) {
 function launchChecks(env = process.env) {
   const checks = [
     { name: 'Public HTTPS application URL', ready: Boolean(publicApplicationUrl(env)) },
+    { name: 'Customer launch mode', ready: env.DEPLOYMENT_MODE !== 'preview' },
     { name: 'Production runtime', ready: env.NODE_ENV === 'production' },
     { name: 'Real administrator email', ready: Boolean(env.ADMIN_EMAIL && env.ADMIN_EMAIL !== 'admin@example.com') },
     { name: 'Strong administrator password', ready: Boolean(env.ADMIN_PASSWORD?.length >= 14 && !['admin12345','change-this-before-deploying'].includes(env.ADMIN_PASSWORD)) },
     { name: 'Configured owner email', ready: Boolean(env.OWNER_EMAIL) },
-    { name: 'Persistent database path', ready: Boolean(env.DATABASE_PATH && env.DATABASE_PATH !== './support.sqlite') },
+    { name: 'Declared persistent database storage', ready: env.STORAGE_DURABILITY === 'persistent' && Boolean(env.DATABASE_PATH && env.DATABASE_PATH !== './support.sqlite') },
     { name: 'Encrypted team integration storage', ready: /^[a-f0-9]{64}$/i.test(env.INTEGRATION_ENCRYPTION_KEY || '') },
     { name: 'Password-recovery mail', ready: ['SMTP_HOST','SMTP_USER','SMTP_PASSWORD','MAIL_FROM'].every(key => Boolean(env[key])) },
     { name: 'Whop production environment', ready: env.WHOP_ENVIRONMENT === 'production' },

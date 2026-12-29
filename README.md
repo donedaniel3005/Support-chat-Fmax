@@ -4,7 +4,7 @@ A multi-workspace customer-support app with an embeddable widget, staff inbox, s
 
 ## Current launch status
 
-The application is running locally, not yet on a verified public production host. The public Whop product is https://whop.com/the-modern-communication-academy/24-7support. Public listing visibility does not mean automatic workspace provisioning is connected. Before inviting paying customers, finish hosting, SMTP, Whop credentials and plan mappings, then verify a real checkout and signed webhook grant. `npm run check:launch` checks configuration presence, not email delivery or payments.
+A free public preview is live at https://two4-7support-preview.onrender.com. It uses temporary sample data, with payments and external integrations disabled. The customer production launch is still pending. The public Whop product is https://whop.com/the-modern-communication-academy/24-7support. Public listing visibility does not mean automatic workspace provisioning is connected. Before inviting paying customers, finish hosting, SMTP, Whop credentials and plan mappings, then verify a real checkout and signed webhook grant. `npm run check:launch` checks configuration presence, not email delivery or payments.
 
 ## Development and verification
 
@@ -87,4 +87,4 @@ The default `render.yaml` now uses Render's **free** compute plan, no disk, `DEP
 
 In **Settings > Data & status**, workspace administrators can download a JSON archive with conversations, images, customers, private notes, assignments, saved replies and branding. The export reads from a consistent online SQLite snapshot, streams bounded batches, and removes its temporary snapshot afterward. Exports exclude passwords, auth sessions, widget keys, provider credentials and billing records. Only the requesting workspace is included. This is a records/migration export, not an automatic restore package. Keep it private. Agents cannot access exports or operator configuration status.
 
-The status panel reports configured email, payments and encrypted integration storage. Database persistence is shown as unverified unless the operator explicitly declares `STORAGE_DURABILITY=persistent` or `ephemeral`; preview mode always reports ephemeral. Configuration presence does not prove mail delivery, checkout activation or a successful restore. Public deployment of this latest preview still needs to be verified; a pushed Git branch alone is not a live release.
+The status panel reports configured email, payments and encrypted integration storage. Database persistence is shown as unverified unless the operator explicitly declares `STORAGE_DURABILITY=persistent` or `ephemeral`; preview mode always reports ephemeral. Configuration presence does not prove mail delivery, checkout activation or a successful restore. The free preview URL has been verified in a browser with its sample-data banner. A preview deployment does not satisfy customer launch checks.

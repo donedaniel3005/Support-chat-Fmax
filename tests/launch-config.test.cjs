@@ -7,3 +7,10 @@ test('production URLs reject local, private, credential-bearing and insecure des
   assert.equal(publicApplicationUrl({ APP_URL: 'https://customers.example.com', RENDER_EXTERNAL_URL: 'https://other.example.com' }), 'https://customers.example.com');
   assert.equal(launchChecks({}).ready, false);
 });
+
+test('a temporary path and a preview deployment cannot pass customer launch readiness', () => {
+  const find = (env, name) => launchChecks(env).checks.find(check => check.name === name).ready;
+  assert.equal(find({ DATABASE_PATH:'/tmp/support.sqlite' }, 'Declared persistent database storage'), false);
+  assert.equal(find({ DATABASE_PATH:'/var/data/support.sqlite', STORAGE_DURABILITY:'persistent' }, 'Declared persistent database storage'), true);
+  assert.equal(find({ DEPLOYMENT_MODE:'preview' }, 'Customer launch mode'), false);
+});

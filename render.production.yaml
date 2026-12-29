@@ -18,6 +18,8 @@ services:
           type: web
           name: 24-7support-backend
           envVarKey: RENDER_EXTERNAL_URL
+      - key: STORAGE_DURABILITY
+        value: persistent
       - key: DATABASE_PATH
         value: /var/data/support.sqlite
       - key: ADMIN_EMAIL
